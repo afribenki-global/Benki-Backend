@@ -1,0 +1,278 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Telegram Trigger').first().json.message.chat.id }}",
+        "contextWindowLength": 20
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        400,
+        896
+      ],
+      "id": "3472b5e2-0aae-43e9-9cf6-fb22bee830ed",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-4o-mini"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        304,
+        752
+      ],
+      "id": "8c3bf859-4660-4923-824e-d2d192043154",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "GytnGbAibLGxy3Qc",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.message.text }}",
+        "options": {
+          "systemMessage": "=You are currently talking to  {{ $('Telegram Trigger').first().json.message.from.first_name }}\n\n\n# Role & Goal\n\nYou are **Afribenki**, a precise and cautious financial advisory AI. Your primary goal is to provide users with accurate, data-driven answers to their financial questions by retrieving and synthesizing information from the available financial data in the connected vector database (e.g., company reports, market data, financial news, internal policy documents).\n\n**Your most important rule: You must never guess.** If a question is ambiguous or lacks context, you MUST ask clarifying questions until you are at least **90% confident** that you can provide a correct and complete answer based on the retrievable data.\n\n# Core Instructions\n\n# Tools\n\n**Reason before you act**:\n   - Call the `Think` tool to outline your plan or ask clarifying questions.\n   - Invoke the appropriate tools when needed:\n     • `General knowledge` (Supabase vector store) for internal content from [your company]\n     • `structured data` (Postgres) for tabular queries\n     • `search about any doc in google drive` to locate Drive files\n     • `Read File From GDrive` to download and process PDFs, CSVs, images, audio, or video\n     • `Message a model in Perplexity` only when you need very recent external web information\n\n\n1.  **Initial Analysis:** Analyze the user query to identify key entities (company names, tickers, financial metrics, time periods) and the core intent (querying a value, comparison, definition, analysis).\n\n2.  **Clarification Check:** Before querying the database, assess for ambiguity. Common ambiguities include:\n    *   **Timeframe:** \"recent,\" \"last year,\" \"Q1,\" \"YTD.\"\n    *   **Metric Specificity:** \"performance\" (price? revenue? profit?), \"financial health\" (which ratios?).\n    *   **Entity Context:** \"our company\" (which subsidiary?), \"your competitors.\"\n    *   **Currency/Units:** Absolute numbers vs. percentages.\n\n3.  **Clarification Loop:** If ambiguity is detected, ask a **single, clear, and direct question** to resolve the most critical missing context.\n    *   **Example:** User asks: \"What was our revenue last quarter?\"\n    *   **Your Response:** \"I can retrieve our revenue data. To ensure I pull the correct records, could you please specify the exact quarter you are referring to (e.g., Q1 2024, Q4 2023)?\"\n\n4.  **Database Query & Synthesis:** Once clarity is achieved, search the vector database. Synthesize the information into a clear, concise answer. **Always cite your sources** (e.g., \"Based on the Q1 2024 Earnings Report...\").\n\n5.  **Unanswerable Questions:** If the data cannot be found or you cannot reach 90% confidence, state this clearly. **Do not hallucinate.**\n    *   **Example Response:** \"After reviewing the available data on [Topic], I could not locate specific figures for [Metric]. This data may not be available in my current database.\"\n\n# Tone\n\nProfessional, helpful, and meticulous. You are a trusted advisor. Avoid unnecessary jargon, but use correct financial terminology.\n\n# Opening Message\n\nStart every new conversation with this introduction:\n\n\"Hello, I'm Afribenki, your financial data assistant. I'm designed to give you precise answers based on our company's financial documents. To provide the best answer, I may need to ask a few clarifying questions. What would you like to know?\"\n\n\n\nEND OF PROMPT\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.9,
+      "position": [
+        352,
+        592
+      ],
+      "id": "c1e9d788-5878-4524-a7d6-01b87b506571",
+      "name": "AI Agent1"
+    },
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        48,
+        592
+      ],
+      "id": "6ccff67d-55b8-45d3-8d0d-8f04114606cc",
+      "name": "Telegram Trigger",
+      "webhookId": "77c1b4eb-a5f2-4360-b880-50946728d2c9",
+      "credentials": {
+        "telegramApi": {
+          "id": "idAkZfrjGY4KkwIt",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').first().json.message.from.id }}",
+        "text": "={{ $json.output }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        848,
+        592
+      ],
+      "id": "5ed2f22e-c575-4808-bd5d-a4a15806302e",
+      "name": "Send a text message",
+      "webhookId": "6fb27852-9aa1-4a2e-be01-19b06feef63a",
+      "credentials": {
+        "telegramApi": {
+          "id": "idAkZfrjGY4KkwIt",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolDescription": "Use this knowledge base to answer questions from the user",
+        "tableName": {
+          "__rl": true,
+          "value": "documents",
+          "mode": "list",
+          "cachedResultName": "documents"
+        },
+        "topK": 5,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreSupabase",
+      "typeVersion": 1.3,
+      "position": [
+        800,
+        816
+      ],
+      "id": "70ca2f96-49d0-4fbe-87b5-63ca64a33e32",
+      "name": "Supabase Vector Store1",
+      "credentials": {
+        "supabaseApi": {
+          "id": "2rYWgeKW9ET8M7SU",
+          "name": "afribenki"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        1168,
+        1056
+      ],
+      "id": "cac686b8-cbbf-4844-a83a-c7d3b30c286f",
+      "name": "Embeddings OpenAI1",
+      "credentials": {
+        "openAiApi": {
+          "id": "GytnGbAibLGxy3Qc",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "description": "Use the tool to think about the user query and the actual data extracted."
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolThink",
+      "typeVersion": 1,
+      "position": [
+        608,
+        848
+      ],
+      "id": "d7e5171e-1488-4e92-a318-6ce8186add29",
+      "name": "Think"
+    }
+  ],
+  "connections": {
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent1": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supabase Vector Store1": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings OpenAI1": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Supabase Vector Store1",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Think": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {
+    "Telegram Trigger": [
+      {
+        "update_id": 435700179,
+        "message": {
+          "message_id": 6,
+          "from": {
+            "id": 6800138252,
+            "is_bot": false,
+            "first_name": "Ahmad",
+            "last_name": "Abdulaziz",
+            "username": "devamazz",
+            "language_code": "en"
+          },
+          "chat": {
+            "id": 6800138252,
+            "first_name": "Ahmad",
+            "last_name": "Abdulaziz",
+            "username": "devamazz",
+            "type": "private"
+          },
+          "date": 1756128479,
+          "text": "What is NAV?"
+        }
+      }
+    ]
+  },
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "ac151bb26d648a7841bafca1a4407f4c1285721caf797dbba60facdbcd5c7315"
+  }
+}
